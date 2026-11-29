@@ -37,6 +37,12 @@ h3 { font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; }
 .topnav a:hover { color: var(--color-brand-ink); background: color-mix(in oklab, var(--color-brand-ink) 8%, transparent); }
 .topnav a:focus-visible { outline-offset: -2px; outline-color: var(--color-brand-ink); }
 .topnav a.active { color: var(--color-brand-ink); border-bottom-color: var(--color-brand-ink); }
+.guide-btn { display: flex; align-items: center; gap: var(--space-2xs); min-height: 40px; padding-inline: var(--space-sm); background: transparent; color: var(--color-brand-ink); border: 1px solid color-mix(in oklab, var(--color-brand-ink) 45%, transparent); border-radius: var(--radius-control); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.guide-btn svg { width: 14px; height: 14px; fill: currentColor; }
+.guide-btn:hover { background: color-mix(in oklab, var(--color-brand-ink) 10%, transparent); }
+.guide-btn:focus-visible { outline-color: var(--color-brand-ink); }
+.guide-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius-control); }
+.modal:has(.guide-video) { max-width: 64rem; }
 .usermenu { position: relative; }
 .usermenu > button { display: flex; align-items: center; gap: var(--space-xs); min-height: 40px; background: transparent; border: 0; color: var(--color-brand-ink); cursor: pointer; padding-inline: var(--space-xs); border-radius: var(--radius-control); }
 .usermenu > button:hover { background: color-mix(in oklab, var(--color-brand-ink) 10%, transparent); }
@@ -382,3 +388,4 @@ body.printing .roster-wrap { display: block !important; }
 .chart-data summary { cursor: pointer; color: var(--color-accent); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .chart-data summary:hover { text-decoration: underline; }
 body.printing .chart-data { display: none; }
+@media (max-width: 40rem) { .appbar .logo .mark { display: none; } .guide-btn { min-height: 44px; } .appbar { min-width: 0; } }

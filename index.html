@@ -87,6 +87,12 @@ h3 { font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; }
 .topnav a:hover { color: var(--color-brand-ink); background: color-mix(in oklab, var(--color-brand-ink) 8%, transparent); }
 .topnav a:focus-visible { outline-offset: -2px; outline-color: var(--color-brand-ink); }
 .topnav a.active { color: var(--color-brand-ink); border-bottom-color: var(--color-brand-ink); }
+.guide-btn { display: flex; align-items: center; gap: var(--space-2xs); min-height: 40px; padding-inline: var(--space-sm); background: transparent; color: var(--color-brand-ink); border: 1px solid color-mix(in oklab, var(--color-brand-ink) 45%, transparent); border-radius: var(--radius-control); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.guide-btn svg { width: 14px; height: 14px; fill: currentColor; }
+.guide-btn:hover { background: color-mix(in oklab, var(--color-brand-ink) 10%, transparent); }
+.guide-btn:focus-visible { outline-color: var(--color-brand-ink); }
+.guide-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius-control); }
+.modal:has(.guide-video) { max-width: 64rem; }
 .usermenu { position: relative; }
 .usermenu > button { display: flex; align-items: center; gap: var(--space-xs); min-height: 40px; background: transparent; border: 0; color: var(--color-brand-ink); cursor: pointer; padding-inline: var(--space-xs); border-radius: var(--radius-control); }
 .usermenu > button:hover { background: color-mix(in oklab, var(--color-brand-ink) 10%, transparent); }
@@ -432,6 +438,7 @@ body.printing .roster-wrap { display: block !important; }
 .chart-data summary { cursor: pointer; color: var(--color-accent); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .chart-data summary:hover { text-decoration: underline; }
 body.printing .chart-data { display: none; }
+@media (max-width: 40rem) { .appbar .logo .mark { display: none; } .guide-btn { min-height: 44px; } .appbar { min-width: 0; } }
 </style></head>
 <body><div id="app"><div class="loading">Loading…</div></div><div class="toasts" id="toasts"></div>
 <script>window.APP_CONFIG={"url": "https://vceotinkkfstkbhobiaq.supabase.co", "key": "sb_publishable_qcmLT_Baox1T_pcu3FwLng_-i3ANOCi"};</script>
@@ -873,6 +880,7 @@ function shellHTML() {
       <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
       <a class="logo" href="#dashboard" aria-label="Dashboard">${SAR_MARK}<span class="mark">DMM Manpower planning</span></a>
       <nav class="topnav" id="nav">${nav}</nav><div class="spacer"></div>
+      <button class="guide-btn" id="guideBtn" aria-label="Watch the guide video"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z"/></svg>Guide</button>
       <div class="usermenu"><button id="userBtn" aria-haspopup="true"><span class="avatar">${esc(initials)}</span><span class="who"><b>${esc(S.me.display_name || S.me.username)}</b><span>${roleText}, ${esc(scope)}</span></span>▾</button>
         <div class="dropdown" id="userDrop"><button id="pwBtn">Change password</button><button id="outBtn">Sign out</button></div></div>
     </header>
@@ -880,11 +888,17 @@ function shellHTML() {
 }
 function bindShell() {
   $('#outBtn').onclick = async () => { await sb.auth.signOut(); S.me = null; showLogin(); };
+  $('#guideBtn').onclick = showGuide;
   $('#pwBtn').onclick = () => { $('#userDrop').classList.remove('open'); changeMyPassword(); };
   $('#userBtn').onclick = (e) => { e.stopPropagation(); $('#userDrop').classList.toggle('open'); };
   document.addEventListener('click', () => { const d = $('#userDrop'); if (d) d.classList.remove('open'); });
   $('#menuBtn').onclick = () => $('#nav').classList.toggle('open');
   $$('#nav a').forEach((a) => a.addEventListener('click', () => $('#nav').classList.remove('open')));
+}
+function showGuide() {
+  modal({ title: 'How to use DMM Manpower planning', wide: true,
+    body: `<video class="guide-video" src="guide.mp4" controls autoplay playsinline preload="metadata"></video>`,
+    buttons: [{ label: 'Close' }] });
 }
 function route() {
   let v = (location.hash || '').slice(1);

@@ -212,6 +212,7 @@ function shellHTML() {
       <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
       <a class="logo" href="#dashboard" aria-label="Dashboard">${SAR_MARK}<span class="mark">DMM Manpower planning</span></a>
       <nav class="topnav" id="nav">${nav}</nav><div class="spacer"></div>
+      <button class="guide-btn" id="guideBtn" aria-label="Watch the guide video"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z"/></svg>Guide</button>
       <div class="usermenu"><button id="userBtn" aria-haspopup="true"><span class="avatar">${esc(initials)}</span><span class="who"><b>${esc(S.me.display_name || S.me.username)}</b><span>${roleText}, ${esc(scope)}</span></span>▾</button>
         <div class="dropdown" id="userDrop"><button id="pwBtn">Change password</button><button id="outBtn">Sign out</button></div></div>
     </header>
@@ -219,11 +220,17 @@ function shellHTML() {
 }
 function bindShell() {
   $('#outBtn').onclick = async () => { await sb.auth.signOut(); S.me = null; showLogin(); };
+  $('#guideBtn').onclick = showGuide;
   $('#pwBtn').onclick = () => { $('#userDrop').classList.remove('open'); changeMyPassword(); };
   $('#userBtn').onclick = (e) => { e.stopPropagation(); $('#userDrop').classList.toggle('open'); };
   document.addEventListener('click', () => { const d = $('#userDrop'); if (d) d.classList.remove('open'); });
   $('#menuBtn').onclick = () => $('#nav').classList.toggle('open');
   $$('#nav a').forEach((a) => a.addEventListener('click', () => $('#nav').classList.remove('open')));
+}
+function showGuide() {
+  modal({ title: 'How to use DMM Manpower planning', wide: true,
+    body: `<video class="guide-video" src="guide.mp4" controls autoplay playsinline preload="metadata"></video>`,
+    buttons: [{ label: 'Close' }] });
 }
 function route() {
   let v = (location.hash || '').slice(1);
