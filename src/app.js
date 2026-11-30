@@ -358,19 +358,20 @@ function ledgerMax(rows) {
 function ledgerRow(nameHTML, t, mx, cls = '') {
   const rep = t.reported;
   return `<tr class="${cls}"><td class="lname">${nameHTML}</td>
-    <td>${t.exams ? `<div class="vizcell">${svgBullet(t.exams, rep ? t.actual : null, mx.exams)}<span class="v">${rep ? fmt0(t.actual) : '–'} of ${fmt0(t.exams)}</span></div>` : '<span class="hint">No exams planned</span>'}</td>
+    <td>${t.exams ? `<div class="vizcell">${svgBullet(t.exams, rep ? t.actual : null, mx.exams)}<span class="v">${rep ? fmt0(t.actual) : '–'} of ${fmt0(t.exams)}</span></div>` : `<span class="hint">${cls === 'ovh' ? 'No tasks planned' : 'No exams planned'}</span>`}</td>
     <td class="num">${rep ? fmt0(t.deferred) : '–'}</td>
     <td><div class="vizcell">${svgMeter(t.alTechs, mx.al)}<span class="v">${fmt0(t.alTechs)}</span></div><span class="sub-line">${fmt0(t.alDays)} leave days</span></td>
     <td><div class="vizcell">${svgMeter(t.cmShare, 1)}<span class="v">${pct(t.cmShare)}</span></div><span class="sub-line">${fmt0(t.cmHours)} h in ${fmt0(t.cmExams)} exams</span></td>
-    <td><div class="vizcell">${svgDiverge(t.balance, mx.bal)}<span class="v ${t.balance < 0 ? 'neg' : 'pos'}">${signed(t.balance, fmt0)}</span></div></td>
-    <td class="num">${t.extraPeople > 0 ? `<span class="tag bad">${fmt(t.extraPeople)} short</span>` : '<span class="tag good">Covered</span>'}</td>
+    <td>${t.noWork ? `<span class="hint">No tasks entered</span><span class="sub-line">${fmt0(t.available)} h available</span>` : `<div class="vizcell">${svgDiverge(t.balance, mx.bal)}<span class="v ${t.balance < 0 ? 'neg' : 'pos'}">${signed(t.balance, fmt0)}</span></div>`}</td>
+    <td class="num">${t.noWork ? '–' : t.extraPeople > 0 ? `<span class="tag bad">${fmt(t.extraPeople)} short</span>` : '<span class="tag good">Covered</span>'}</td>
     <td class="num">${t.otNeeded ? fmt0(t.otNeeded) : '–'}</td></tr>`;
 }
-function ledgerTable(first, rows, total) {
+function ledgerTable(first, rows, total, after = []) {
   const mx = ledgerMax(rows.map((r) => r.t));
   return `<div class="tbl-wrap"><table class="ledger"><thead><tr><th>${first}</th><th>Exams done of planned</th><th class="num">Deferred</th><th>On annual leave</th><th>CM share of M/Hrs</th><th>M/Hrs balance</th><th class="num">M/Pwr</th><th class="num">OT h to close</th></tr></thead><tbody>
     ${rows.map((r) => ledgerRow(r.name, r.t, mx, r.cls)).join('')}
-    ${total ? ledgerRow('Total', total, ledgerMax([total]), 'total') : ''}</tbody></table></div>`;
+    ${total ? ledgerRow(after.length ? 'Maintenance total' : 'Total', total, ledgerMax([total]), 'total') : ''}
+    ${after.length ? `<tr class="gsep"><td colspan="8">Overhauling, totalled apart from maintenance</td></tr>${after.map((r) => ledgerRow(r.name, r.t, ledgerMax([r.t]), 'ovh')).join('')}` : ''}</tbody></table></div>`;
 }
 function figuresHTML(T) {
   const done = T.reported ? `${fmt0(T.actual)}<span class="unit">of ${fmt0(T.plannedReported)}</span>` : '–';
@@ -409,7 +410,9 @@ function viewDashboard(el) {
       <div class="legend"><span><i class="sw-planned"></i>Planned</span><span><i class="sw-actual"></i>Done</span></div>
       <div class="multiples">${scope.map((w) => { const s = series(trendOf(w)); return `<figure class="chart"><figcaption>${esc(w.short_name)}</figcaption>${trendSVG(periods.map((st) => plabel(S.type, st)), s.p, s.a, { w: 340, h: 190, title: `Planned and done exams, ${w.name}` })}${trendTable(periods.map((st) => plabel(S.type, st)), s.p, s.a)}</figure>`; }).join('')}</div></section>`;
     ledger = `<section class="panel"><div class="phead"><div class="ttl"><h2>Workshop ledger, ${periodLabel()}</h2><p>Open a workshop to see its sections and what it takes to close the work</p></div></div>${LEGEND}
-      ${ledgerTable('Workshop', results.map(({ w, r }) => ({ name: `<button class="linkbtn" data-dash="${w.id}">${esc(w.name)}</button>`, t: r.tot })), results.length > 1 ? T : null)}</section>`;
+      ${ledgerTable('Workshop', results.map(({ w, r }) => ({ name: `<button class="linkbtn" data-dash="${w.id}">${esc(w.name)}${r.ovh ? ', maintenance' : ''}</button>`, t: r.tot })), results.length > 1 ? T : null,
+        results.filter(({ r }) => r.ovh).map(({ w, r }) => ({ name: `<button class="linkbtn" data-dash="${w.id}">${esc(w.name)}, overhauling</button>`, t: r.ovh })))}</section>`;
+    extra = ovhPanel(results.filter(({ r }) => r.ovh).map(({ w, r }) => ({ w, R: r })));
   } else {
     const w = scope[0], d = wsData(w.id), R = results[0].r, tots = trendOf(w), s = series(tots);
     chart = `<section class="panel print-skip"><div class="phead"><div class="ttl"><h2>Planned and done exams, last ${nPer} ${unit}</h2><p>Hover a period for its figures</p></div></div>
@@ -417,10 +420,13 @@ function viewDashboard(el) {
       <figure class="chart m0">${trendSVG(periods.map((st) => plabel(S.type, st)), s.p, s.a, { w: 1240, h: 260, title: `Planned and done exams, ${w.name}` })}${trendTable(periods.map((st) => plabel(S.type, st)), s.p, s.a)}</figure></section>`;
     ledger = `<section class="panel"><div class="phead"><div class="ttl"><h2>Ledger by ${S.type}</h2><p>The selected ${S.type} is the last row</p></div></div>${LEGEND}
       ${ledgerTable(S.type === 'week' ? 'Week' : 'Month', periods.map((st, i) => ({ name: esc(plabel(S.type, st)), t: tots[i], cls: i === nPer - 1 ? 'cur' : '' })), null)}</section>`;
-    extra = `<section class="panel"><div class="phead"><div class="ttl"><h2>What it takes to close ${periodLabel()}</h2><p>People or overtime needed per section to finish the planned exams</p></div>${canEdit() ? '<a class="btn sm" href="#workload">Enter planned and done exams</a>' : ''}</div>${closeTable(R, d)}</section>`;
+    extra = `<section class="panel"><div class="phead"><div class="ttl"><h2>What it takes to close ${periodLabel()}${R.ovh ? ', maintenance' : ''}</h2><p>People or overtime needed per section to finish the planned exams</p></div>${canEdit() ? '<a class="btn sm" href="#workload">Enter planned and done exams</a>' : ''}</div>${closeTable(R, d)}</section>`
+      + (R.ovh ? ovhPanel([{ w, R }]) : '');
   }
   const emptyNote = empty ? `<div class="note warn mb-sm">No planned exams and no roster hours for ${periodLabel()}. ${canEdit() ? 'Enter the planned exams in Workload, or move to another period.' : 'Move to another period with the arrows.'}</div>` : '';
-  el.innerHTML = printHead + head2 + tabs + emptyNote + figuresHTML(T) + chart + ledger + extra;
+  const hasOvh = results.some(({ r }) => r.ovh);
+  const figHead = hasOvh ? `<h2 class="grp-h">Maintenance${all ? '' : ', Light and Heavy'}</h2><p class="hint grp-p">Overhauling sections are shown on their own further down and are not in these figures.</p>` : '';
+  el.innerHTML = printHead + head2 + tabs + emptyNote + figHead + figuresHTML(T) + chart + ledger + extra;
   $('#pdfBtn', el).onclick = () => {
     const t = document.title;
     document.title = `DMM dashboard ${all ? 'all workshops' : (scope[0] || {}).short_name || ''} ${periodLabel()}`.trim();
@@ -431,13 +437,28 @@ function viewDashboard(el) {
   $$('[data-dash]', el).forEach((b) => (b.onclick = () => { S.dash = b.dataset.dash; if (S.dash !== 'ALL') { S.ws = S.dash; store('mp_ws', S.ws); } render(); }));
 }
 
-function closeTable(R, d) {
-  const secs = R.sections.filter((s) => s.required || s.available || s.rows.some((r) => r.pct > 0));
-  return `<div class="tbl-wrap"><table><thead><tr><th>Section</th><th class="num">Planned exams</th><th class="num">Required h</th><th class="num">Available h</th><th class="num">Balance h</th><th class="num">People needed</th><th class="num">People available</th><th class="num">Extra people</th><th class="num">or OT hours</th></tr></thead><tbody>
-    ${secs.map((s) => `<tr><td>${esc(s.section.name)}${s.sick ? `<span class="sub-line">less ${pct(s.sick)} sick allowance</span>` : ''}</td><td class="num">${fmt0(s.exams)}</td><td class="num">${fmt(s.required)}</td><td class="num">${fmt(s.available)}</td>
-      <td class="num ${s.balance < 0 ? 'neg' : 'pos'}">${signed(s.balance)}</td><td class="num">${fmt(s.peopleNeeded)}</td><td class="num">${fmt(s.peopleHave)}</td>
-      <td class="num">${s.manpower < 0 ? `<span class="tag bad">${fmt(-s.manpower)}</span>` : '<span class="tag good">0</span>'}</td><td class="num">${s.otNeeded ? fmt0(s.otNeeded) : '–'}</td></tr>`).join('')}
-    ${secs.length > 1 ? `<tr class="total"><td>Workshop</td><td class="num">${fmt0(R.tot.exams)}</td><td class="num">${fmt(R.tot.required)}</td><td class="num">${fmt(R.tot.available)}</td><td class="num ${R.tot.balance < 0 ? 'neg' : 'pos'}">${signed(R.tot.balance)}</td><td class="num">${fmt(R.tot.peopleNeeded)}</td><td class="num">${fmt(R.tot.peopleHave)}</td><td class="num">${fmt(R.tot.extraPeople)}</td><td class="num">${R.tot.otNeeded ? fmt0(R.tot.otNeeded) : '–'}</td></tr>` : ''}
+function ovhPanel(list) {
+  if (!list.length) return '';
+  return list.map(({ w, R }) => {
+    const O = R.ovh;
+    const fig = `<dl class="figures f4">
+      <div class="figure"><dt>Available hours</dt><dd>${fmt0(O.available)}<span class="unit">h</span></dd><div class="q">${fmt(O.fte)} counted people</div></div>
+      <div class="figure"><dt>Required hours</dt><dd>${O.noWork ? '–' : fmt0(O.required)}</dd><div class="q">${O.noWork ? 'No overhaul tasks entered yet' : `${fmt0(O.exams)} tasks planned`}</div></div>
+      <div class="figure"><dt>M/Hrs ${O.balance < 0 ? 'deficit' : 'balance'}</dt><dd class="${O.noWork ? '' : O.balance < 0 ? 'neg' : 'pos'}">${O.noWork ? '–' : signed(O.balance, fmt0)}${O.noWork ? '' : '<span class="unit">h</span>'}</dd><div class="q">${O.noWork ? 'Shown once tasks are entered' : `${fmt0(O.available)} available, ${fmt0(O.required)} required`}</div></div>
+      <div class="figure"><dt>M/Pwr deficit</dt><dd class="${O.extraPeople > 0 ? 'neg' : ''}">${O.noWork ? '–' : fmt(O.extraPeople)}${O.noWork ? '' : '<span class="unit">people</span>'}</dd><div class="q">${O.noWork ? '–' : O.extraPeople > 0 ? `or ${fmt0(O.otNeeded)} overtime hours` : 'The roster covers the work'}</div></div></dl>`;
+    return `<section class="panel ovh"><div class="phead"><div class="ttl"><h2>${esc(w.name)}, overhauling ${periodLabel()}</h2><p>Bogies, air systems, electronics and traction motor. Totalled apart from maintenance.</p></div>${canEdit() && w.id === S.ws ? '<a class="btn sm" href="#settings">Add overhaul tasks</a>' : ''}</div>${fig}${closeTable(R, wsData(w.id), 'Overhauling')}</section>`;
+  }).join('');
+}
+function closeTable(R, d, grp = 'Maintenance') {
+  const secs = R.sections.filter((s) => s.grp === grp && (s.required || s.available || s.rows.some((r) => r.pct > 0)));
+  const TT = grp === 'Overhauling' ? R.ovh : R.tot;
+  const nw = grp === 'Overhauling' && TT.noWork, D = '–';
+  const totName = R.ovh ? (grp === 'Overhauling' ? 'Overhauling total' : 'Maintenance total') : 'Workshop';
+  return `<div class="tbl-wrap"><table><thead><tr><th>Section</th><th class="num">${grp === 'Overhauling' ? 'Planned tasks' : 'Planned exams'}</th><th class="num">Required h</th><th class="num">Available h</th><th class="num">Balance h</th><th class="num">People needed</th><th class="num">People available</th><th class="num">Extra people</th><th class="num">or OT hours</th></tr></thead><tbody>
+    ${secs.map((s) => `<tr><td>${esc(s.section.name)}${s.sick ? `<span class="sub-line">less ${pct(s.sick)} sick allowance</span>` : ''}</td><td class="num">${fmt0(s.exams)}</td><td class="num">${nw ? D : fmt(s.required)}</td><td class="num">${fmt(s.available)}</td>
+      <td class="num ${nw ? '' : s.balance < 0 ? 'neg' : 'pos'}">${nw ? D : signed(s.balance)}</td><td class="num">${nw ? D : fmt(s.peopleNeeded)}</td><td class="num">${fmt(s.peopleHave)}</td>
+      <td class="num">${nw ? D : s.manpower < 0 ? `<span class="tag bad">${fmt(-s.manpower)}</span>` : '<span class="tag good">0</span>'}</td><td class="num">${s.otNeeded ? fmt0(s.otNeeded) : '–'}</td></tr>`).join('')}
+    ${secs.length > 1 ? `<tr class="total"><td>${totName}</td><td class="num">${fmt0(TT.exams)}</td><td class="num">${nw ? D : fmt(TT.required)}</td><td class="num">${fmt(TT.available)}</td><td class="num ${nw ? '' : TT.balance < 0 ? 'neg' : 'pos'}">${nw ? D : signed(TT.balance)}</td><td class="num">${nw ? D : fmt(TT.peopleNeeded)}</td><td class="num">${fmt(TT.peopleHave)}</td><td class="num">${nw ? D : fmt(TT.extraPeople)}</td><td class="num">${TT.otNeeded ? fmt0(TT.otNeeded) : '–'}</td></tr>` : ''}
   </tbody></table></div>
   <p class="hint m0 mt-sm">People needed = required hours ÷ productive hours of one full-time person in the period (${esc((secs[0] && secs[0].div.text) || '')}). Extra people = people needed − people available; the same gap can be covered with the overtime hours shown.</p>`;
 }
@@ -517,16 +538,23 @@ function shortCode(code) {
   if (m[2] === '12' && a.length === 1) return a + '12';
   return a;
 }
+// subtotal row after the last section of a group, only when a workshop has both groups
+function grpTotalRow(show, i, nDays) {
+  const cur = show[i], next = show[i + 1];
+  if (!show.some((x) => x.grp === 'Overhauling') || (next && next.grp === cur.grp)) return '';
+  const g = show.filter((x) => x.grp === cur.grp), sum = (k) => g.reduce((a, x) => a + x.rows.reduce((b, r) => b + r[k], 0), 0);
+  return `<tr class="gtotal"><td class="left" colspan="2">${cur.grp} total<span class="sub-line">${g.reduce((a, x) => a + x.headcount, 0)} people</span></td><td class="secinfo-tot" colspan="${nDays}">${fmt0(sum('prod'))} productive h, ${fmt0(sum('staffDays'))} staff days</td><td class="num">${fmt0(sum('staffDays'))}</td><td class="num">${fmt0(sum('prod'))}</td><td class="num">${fmt0(sum('ot'))}</td></tr>`;
+}
 function viewRoster(el) {
   const d = wsData(), R = result(d), ed = canEdit();
   const secs = R.sections.filter((s) => s.rows.length);
   const show = S.section ? secs.filter((s) => String(s.id) === S.section) : secs;
   const head1 = R.days.map((x) => { const w = Calc.dow(x); return `<th class="${w === 5 || w === 6 ? 'wk' : ''}">${DOWS[w]}<br>${+x.slice(8)}</th>`; }).join('');
-  const body = show.map((s) => `<tr class="group"><td class="left" colspan="2">${esc(s.section.name)}</td><td class="secinfo" colspan="${R.days.length + 3}">${fmt0(s.prod)} productive h, ${s.headcount} people</td></tr>` + s.rows.map((r) => `<tr>
+  const body = show.map((s, i) => `<tr class="group"><td class="left" colspan="2">${esc(s.section.name)}</td><td class="secinfo" colspan="${R.days.length + 3}">${fmt0(s.prod)} productive h, ${s.headcount} people</td></tr>` + s.rows.map((r) => `<tr>
       <td class="left">${ed ? `<button class="linkbtn" data-plan="${r.emp.uid}" title="Plan this person's month">${esc(r.emp.name)}</button>` : `<b>${esc(r.emp.name)}</b>`}${d.planMap[r.emp.uid] && d.planMap[r.emp.uid][R.days[0].slice(0, 7)] ? ' <span class="pill info">Planned month</span>' : ''}<span class="sub-line">${esc(r.emp.emp_no)}, ${esc(r.emp.role)}${d.teamMap[r.emp.team_id] ? ', ' + esc(d.teamMap[r.emp.team_id].name) : ''}${r.emp.status !== 'Active' ? ` <span class="pill muted">${esc(r.emp.status)}</span>` : ''}</span></td>
       <td>${pct(r.pct)}</td>
       ${r.cells.map((c) => `<td class="cell ${codeClass(d, c.code)} ${c.source === 'change' ? 'c-change' : ''}" data-e="${r.emp.uid}" data-d="${c.day}" title="${esc(dlabel(c.day) + ': ' + (c.code || 'not on roster'))}">${esc(shortCode(c.code))}</td>`).join('')}
-      <td class="num">${fmt0(r.staffDays)}</td><td class="num">${fmt(r.prod)}</td><td class="num">${fmt(r.ot)}</td></tr>`).join('')).join('');
+      <td class="num">${fmt0(r.staffDays)}</td><td class="num">${fmt(r.prod)}</td><td class="num">${fmt(r.ot)}</td></tr>`).join('') + grpTotalRow(show, i, R.days.length)).join('');
   // phone: one day at a time, a list instead of the 31-column table
   if (!S.rday || !R.days.includes(S.rday)) S.rday = R.days.includes(today()) ? today() : R.days[0];
   const wordOf = (code) => { const c = d.codeMap[code]; if (!code) return 'Not on roster'; if (code === 'R') return 'Rest day'; if (c && c.status_type) return c.status_type; return (SHIFT_WORDS[letterOf(code)] || code) + (c && c.shift_type === '12' ? ', 12 h' : ''); };
@@ -654,7 +682,15 @@ function exportRosterXlsx() {
   // body by section
   const secs = R.sections.filter((s) => s.rows.length);
   let tot = { days: 0, prod: 0, ot: 0 };
-  secs.forEach((s) => {
+  const hasOvh = secs.some((s) => s.grp === 'Overhauling');
+  const gt = {}; // totals per group
+  const tS = (o = {}) => ({ font: font({ bold: true, color: { rgb: 'FFFFFF' } }), fill: { fgColor: { rgb: RX.blue } }, border, ...o });
+  const totRow = (label, t) => {
+    const rt = aoa.length;
+    aoa.push([cell(label, tS()), ...Array(fixed.length - 1 + nD).fill(0).map(() => cell('', tS())), cell(Math.round(t.days), tS({ alignment: { horizontal: 'center' } }), 'n'), cell(Math.round(t.prod), tS({ numFmt: '#,##0' }), 'n'), cell(Math.round(t.ot), tS({ numFmt: '#,##0' }), 'n')]);
+    merges.push({ s: { r: rt, c: 0 }, e: { r: rt, c: fixed.length + nD - 1 } }); rowsH.push({ hpt: 20 });
+  };
+  secs.forEach((s, si) => {
     const r0 = aoa.length;
     aoa.push([cell(`${s.section.name}   ${s.headcount} people, ${fmt0(s.prod)} productive hours`, { font: font({ bold: true, color: { rgb: RX.blue } }), fill: { fgColor: { rgb: RX.light } }, border }), ...Array(nC - 1).fill(0).map(() => cell('', { fill: { fgColor: { rgb: RX.light } }, border }))]);
     merges.push({ s: { r: r0, c: 0 }, e: { r: r0, c: nC - 1 } }); rowsH.push({ hpt: 18 });
@@ -667,13 +703,13 @@ function exportRosterXlsx() {
       row.push(cell(Math.round(r.staffDays), base({ alignment: { horizontal: 'center' } }), 'n'), cell(Math.round(r.prod * 10) / 10, base({ numFmt: '0.0' }), 'n'), cell(Math.round(r.ot * 10) / 10, base({ numFmt: '0.0' }), 'n'));
       aoa.push(row); rowsH.push({ hpt: 17 });
       tot.days += r.staffDays; tot.prod += r.prod; tot.ot += r.ot;
+      const g = (gt[s.grp] = gt[s.grp] || { days: 0, prod: 0, ot: 0, people: 0, al: 0 }); g.days += r.staffDays; g.prod += r.prod; g.ot += r.ot;
     });
+    const g = gt[s.grp]; g.people += s.headcount; g.al += s.alTechs;
+    const nx = secs[si + 1];
+    if (hasOvh && (!nx || nx.grp !== s.grp)) totRow(`${s.grp} total (${g.people} people)`, g);
   });
-  // total
-  const tS = (o = {}) => ({ font: font({ bold: true, color: { rgb: 'FFFFFF' } }), fill: { fgColor: { rgb: RX.blue } }, border, ...o });
-  const rt = aoa.length;
-  aoa.push([cell('Workshop total', tS()), ...Array(fixed.length - 1 + nD).fill(0).map(() => cell('', tS())), cell(Math.round(tot.days), tS({ alignment: { horizontal: 'center' } }), 'n'), cell(Math.round(tot.prod), tS({ numFmt: '#,##0' }), 'n'), cell(Math.round(tot.ot), tS({ numFmt: '#,##0' }), 'n')]);
-  merges.push({ s: { r: rt, c: 0 }, e: { r: rt, c: fixed.length + nD - 1 } }); rowsH.push({ hpt: 20 });
+  if (!hasOvh) totRow('Workshop total', tot);
   // legend
   aoa.push([]); rowsH.push({ hpt: 8 });
   const leg = [['M', 'Morning'], ['A', 'Afternoon'], ['N', 'Night'], ['R', 'Rest'], ['leave', 'Leave'], ['train', 'Training'], ['sick', 'Sick'], ['abs', 'Absent'], ['ot', 'Overtime']];
@@ -689,9 +725,10 @@ function exportRosterXlsx() {
   ws['!views'] = [{ state: 'frozen', xSplit: 2, ySplit: H + 2, topLeftCell: X.utils.encode_cell({ r: H + 2, c: 2 }) }];
   ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
   // summary sheet
+  const sumTot2 = (name, g) => [cell(name + ' total', tS()), cell(g.people, tS({ alignment: { horizontal: 'center' } }), 'n'), cell(Math.round(g.prod), tS({ numFmt: '#,##0' }), 'n'), cell(Math.round(g.ot), tS({ numFmt: '#,##0' }), 'n'), cell(g.al, tS({ alignment: { horizontal: 'center' } }), 'n')];
   const sum = [[cell('Section', hS({ alignment: { horizontal: 'left' } })), cell('People', hS()), cell('Productive h', hS()), cell('OT h', hS()), cell('People on leave', hS())],
-    ...secs.map((s) => [cell(s.section.name, { font: font({ bold: true }), border }), cell(s.headcount, { font: font(), border, alignment: { horizontal: 'center' } }, 'n'), cell(Math.round(s.prod), { font: font(), border, numFmt: '#,##0' }, 'n'), cell(Math.round(s.ot), { font: font(), border, numFmt: '#,##0' }, 'n'), cell(s.alTechs, { font: font(), border, alignment: { horizontal: 'center' } }, 'n')]),
-    [cell('Total', tS()), cell(secs.reduce((a, s) => a + s.headcount, 0), tS({ alignment: { horizontal: 'center' } }), 'n'), cell(Math.round(tot.prod), tS({ numFmt: '#,##0' }), 'n'), cell(Math.round(tot.ot), tS({ numFmt: '#,##0' }), 'n'), cell(secs.reduce((a, s) => a + s.alTechs, 0), tS({ alignment: { horizontal: 'center' } }), 'n')]];
+    ...secs.flatMap((s, si) => [[cell(s.section.name, { font: font({ bold: true }), border }), cell(s.headcount, { font: font(), border, alignment: { horizontal: 'center' } }, 'n'), cell(Math.round(s.prod), { font: font(), border, numFmt: '#,##0' }, 'n'), cell(Math.round(s.ot), { font: font(), border, numFmt: '#,##0' }, 'n'), cell(s.alTechs, { font: font(), border, alignment: { horizontal: 'center' } }, 'n')], ...(hasOvh && (!secs[si + 1] || secs[si + 1].grp !== s.grp) ? [sumTot2(s.grp, gt[s.grp])] : [])]),
+    ...(hasOvh ? [] : [[cell('Total', tS()), cell(secs.reduce((a, s) => a + s.headcount, 0), tS({ alignment: { horizontal: 'center' } }), 'n'), cell(Math.round(tot.prod), tS({ numFmt: '#,##0' }), 'n'), cell(Math.round(tot.ot), tS({ numFmt: '#,##0' }), 'n'), cell(secs.reduce((a, s) => a + s.alTechs, 0), tS({ alignment: { horizontal: 'center' } }), 'n')]])];
   const ws2 = X.utils.aoa_to_sheet(sum); ws2['!cols'] = [{ wch: 26 }, { wch: 10 }, { wch: 14 }, { wch: 10 }, { wch: 16 }];
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, ws, 'Roster');
@@ -966,6 +1003,7 @@ function viewTimeStudy(el) {
 // =====================================================================
 // SETTINGS
 // =====================================================================
+const grpSelect = (v, dis) => `<select class="x_g" aria-label="Group" ${dis}>${['Maintenance', 'Overhauling'].map((g) => `<option ${g === (v || 'Maintenance') ? 'selected' : ''}>${g}</option>`).join('')}</select>`;
 function viewSettings(el) {
   const d = wsData(), s = d.settings, ed = canEdit(), dis = ed ? '' : 'disabled';
   el.innerHTML = head('Settings', `Rules and reference data for ${esc(d.workshop.name)}.`) + `
@@ -976,9 +1014,9 @@ function viewSettings(el) {
     ${ed ? '<button class="btn primary mt-lg" id="s_save">Save rules</button>' : ''}</div>
     <p class="hint m0">These two figures are what one full-time person gives, and they turn hours into people. A month uses the weekly figure ÷ 5 × Sun–Thu days for 8 hr shifts, and × days ÷ 7 for 12 hr shifts. Each section uses the shift length most of its people work.</p></div>
 
-  <div class="panel"><div class="phead"><h2>Sections</h2><span class="hint">Sick allowance reduces available hours</span></div>
-  <div class="tbl-wrap"><table id="sec"><thead><tr><th>Name</th><th class="num">Sick allowance %</th><th class="num">Order</th><th></th></tr></thead><tbody>
-  ${d.sections.map((x) => `<tr data-id="${x.id}"><td><input type="text" class="x_n" value="${esc(x.name)}" ${dis}></td><td class="num"><input type="number" class="x_s" value="${Math.round(x.sick_pct * 1000) / 10}" step="0.5" min="0" max="50" ${dis}></td><td class="num"><input type="number" class="x_o w-xs" value="${x.sort}" ${dis}></td><td class="actions">${ed ? '<button class="btn sm danger x_rm">Delete</button>' : ''}</td></tr>`).join('')}</tbody></table></div>
+  <div class="panel"><div class="phead"><h2>Sections</h2><span class="hint">Sick allowance reduces available hours. Overhauling sections are totalled apart from maintenance.</span></div>
+  <div class="tbl-wrap"><table id="sec"><thead><tr><th>Name</th><th>Group</th><th class="num">Sick allowance %</th><th class="num">Order</th><th></th></tr></thead><tbody>
+  ${d.sections.map((x) => `<tr data-id="${x.id}"><td><input type="text" class="x_n" value="${esc(x.name)}" ${dis}></td><td>${grpSelect(x.grp, dis)}</td><td class="num"><input type="number" class="x_s" value="${Math.round(x.sick_pct * 1000) / 10}" step="0.5" min="0" max="50" ${dis}></td><td class="num"><input type="number" class="x_o w-xs" value="${x.sort}" ${dis}></td><td class="actions">${ed ? '<button class="btn sm danger x_rm">Delete</button>' : ''}</td></tr>`).join('')}</tbody></table></div>
   ${ed ? '<div class="row mt-sm"><button class="btn primary" id="sec_save">Save sections</button><button class="btn" id="sec_add">Add section</button></div>' : ''}</div>
 
   <div class="panel"><div class="phead"><h2>Exam types and standard hours</h2></div>
@@ -1011,11 +1049,11 @@ function viewSettings(el) {
   $('#s_save', el).onclick = async () => { try { await q(sb.from('settings').update({ tl_factor: (+$('#s_tl', el).value || 0) / 100, mp_div_8: +$('#s_d8', el).value || 30, mp_div_12: +$('#s_d12', el).value || 31.5 }).eq('workshop_id', S.ws)); await refresh(); toast('Rules saved', 'ok'); } catch (e) { fail(e); } };
   // sections
   const secB = $('#sec tbody', el);
-  $('#sec_add', el).onclick = () => secB.insertAdjacentHTML('beforeend', `<tr data-id=""><td><input type="text" class="x_n" placeholder="Section name"></td><td class="num"><input type="number" class="x_s" value="0"></td><td class="num"><input type="number" class="x_o w-xs" value="${d.sections.length + 1}"></td><td></td></tr>`);
+  $('#sec_add', el).onclick = () => secB.insertAdjacentHTML('beforeend', `<tr data-id=""><td><input type="text" class="x_n" placeholder="Section name"></td><td>${grpSelect('Maintenance', '')}</td><td class="num"><input type="number" class="x_s" value="0"></td><td class="num"><input type="number" class="x_o w-xs" value="${d.sections.length + 1}"></td><td></td></tr>`);
   $('#sec_save', el).onclick = async () => {
     try {
       for (const tr of $$('tr', secB)) {
-        const row = { workshop_id: S.ws, name: $('.x_n', tr).value.trim(), sick_pct: (+$('.x_s', tr).value || 0) / 100, sort: +$('.x_o', tr).value || 0 };
+        const row = { workshop_id: S.ws, name: $('.x_n', tr).value.trim(), grp: $('.x_g', tr).value, sick_pct: (+$('.x_s', tr).value || 0) / 100, sort: +$('.x_o', tr).value || 0 };
         if (!row.name) continue;
         if (tr.dataset.id) await q(sb.from('sections').update(row).eq('id', +tr.dataset.id)); else await q(sb.from('sections').insert(row));
       }
@@ -1212,7 +1250,7 @@ const COLS = {
   'Exam Types': ['Section', 'Type', 'Asset', 'Exam', 'Std Man-hours', 'Crew', 'Default per Week', 'Active', 'Order'],
   Workload: ['Period (Week/Month)', 'Period Start', 'Section', 'Asset', 'Exam', 'Planned', 'Actual'],
   'Time Study': ['Section', 'Asset', 'Exam', 'Element', 'Readings (min)', 'Rating %', 'Crew', 'Order'],
-  Sections: ['Section', 'Sick Allowance %', 'Order'],
+  Sections: ['Section', 'Group', 'Sick Allowance %', 'Order'],
   'Shift Codes': ['Code', 'Description', 'Shift (8/12/-)', 'Used For', 'Paid Hrs', 'Productive Hrs', 'OT Hrs', 'Staff Day (1/0)'],
   Teams: ['Team Code', 'Name', 'Section', 'Pattern', 'Alternative Pattern'],
   Patterns: ['Pattern', 'Description', 'Shift Hours', 'Cycle Start', 'Cycle (comma separated)'],
@@ -1248,7 +1286,7 @@ async function exportAll() {
   sheet(wb, 'Exam Types', d.exam_types.map((x) => ({ Section: secName(d, x.section_id), Type: x.category, Asset: x.asset, Exam: x.exam, 'Std Man-hours': Number(x.hours), Crew: x.crew ?? '', 'Default per Week': x.default_weekly ?? '', Active: x.active ? 'Yes' : 'No', Order: x.sort })), COLS['Exam Types']);
   sheet(wb, 'Workload', [...d.counts].sort((a, b) => a.period_start.localeCompare(b.period_start)).map((c) => { const x = exM[c.exam_type_id] || {}; return { 'Period (Week/Month)': c.period_type === 'week' ? 'Week' : 'Month', 'Period Start': c.period_start, Section: secName(d, x.section_id), Asset: x.asset, Exam: x.exam, Planned: c.count ?? '', Actual: c.actual ?? '' }; }), COLS.Workload);
   sheet(wb, 'Time Study', study.map((t) => { const x = exM[t.exam_type_id] || {}; return { Section: secName(d, x.section_id), Asset: x.asset, Exam: x.exam, Element: t.element, 'Readings (min)': (t.readings || []).join(', '), 'Rating %': Number(t.rating_pct), Crew: t.crew, Order: t.sort }; }), COLS['Time Study']);
-  sheet(wb, 'Sections', d.sections.map((s) => ({ Section: s.name, 'Sick Allowance %': Math.round(s.sick_pct * 1000) / 10, Order: s.sort })), COLS.Sections);
+  sheet(wb, 'Sections', d.sections.map((s) => ({ Section: s.name, Group: s.grp || 'Maintenance', 'Sick Allowance %': Math.round(s.sick_pct * 1000) / 10, Order: s.sort })), COLS.Sections);
   sheet(wb, 'Shift Codes', d.shift_codes.map((c) => ({ Code: c.code, Description: c.description, 'Shift (8/12/-)': c.shift_type, 'Used For': c.status_type || '', 'Paid Hrs': Number(c.paid_hrs), 'Productive Hrs': Number(c.prod_hrs), 'OT Hrs': Number(c.ot_hrs), 'Staff Day (1/0)': c.staff_day })), COLS['Shift Codes']);
   sheet(wb, 'Teams', d.teams.map((t) => ({ 'Team Code': t.code, Name: t.name, Section: secName(d, t.section_id), Pattern: patName(d, t.pattern_main), 'Alternative Pattern': patName(d, t.pattern_alt) })), COLS.Teams);
   sheet(wb, 'Patterns', d.patterns.map((p) => ({ Pattern: p.name, Description: p.description || '', 'Shift Hours': p.shift_hrs, 'Cycle Start': p.cycle_start, 'Cycle (comma separated)': p.cycle.join(', ') })), COLS.Patterns);
@@ -1261,9 +1299,9 @@ function exportReport() {
   const d = wsData(), R = result(d), wb = XLSX.utils.book_new(), T = R.tot;
   const sum = [[d.workshop.name + ', manpower plan'], [periodLabel() + (R.alt ? ', alternative roster' : '')], [],
     ['Section', 'Exams', 'Required h', 'Available h', 'Balance h', 'People needed', 'People available', 'Extra people', 'OT hours to close', 'Hours per person', 'Basis'],
-    ...R.sections.map((s) => [s.section.name, s.exams, +s.required.toFixed(2), +s.available.toFixed(2), +s.balance.toFixed(2), +s.peopleNeeded.toFixed(2), +s.peopleHave.toFixed(2), +Math.max(0, -s.manpower).toFixed(2), +s.otNeeded.toFixed(2), +s.div.value.toFixed(2), s.div.text]),
-    ['Total', T.exams, +T.required.toFixed(2), +T.available.toFixed(2), +T.balance.toFixed(2), +T.peopleNeeded.toFixed(2), +T.peopleHave.toFixed(2), +T.extraPeople.toFixed(2), +T.otNeeded.toFixed(2)], [],
-    ['People on roster', T.headcount], ['Counted people', +T.fte.toFixed(2)], ['Staff days', T.staffDays], ['Paid hours', T.paid], ['Productive hours', +T.prod.toFixed(2)], ['Overtime hours', +T.ot.toFixed(2)]];
+    ...R.sections.map((s) => [s.section.name + (R.ovh ? ` (${s.grp})` : ''), s.exams, +s.required.toFixed(2), +s.available.toFixed(2), +s.balance.toFixed(2), +s.peopleNeeded.toFixed(2), +s.peopleHave.toFixed(2), +Math.max(0, -s.manpower).toFixed(2), +s.otNeeded.toFixed(2), +s.div.value.toFixed(2), s.div.text]),
+    ...[[R.ovh ? 'Maintenance total' : 'Total', T], ...(R.ovh ? [['Overhauling total', R.ovh]] : [])].map(([n, t]) => [n, t.exams, +t.required.toFixed(2), +t.available.toFixed(2), +t.balance.toFixed(2), +t.peopleNeeded.toFixed(2), +t.peopleHave.toFixed(2), +t.extraPeople.toFixed(2), +t.otNeeded.toFixed(2)]), [],
+    ...[['', T], ...(R.ovh ? [[' overhauling', R.ovh]] : [])].flatMap(([g, t]) => [[`People on roster${R.ovh && !g ? ', maintenance' : g ? ',' + g : ''}`, t.headcount], [`Counted people${R.ovh && !g ? ', maintenance' : g ? ',' + g : ''}`, +t.fte.toFixed(2)], [`Staff days${R.ovh && !g ? ', maintenance' : g ? ',' + g : ''}`, t.staffDays], [`Paid hours${R.ovh && !g ? ', maintenance' : g ? ',' + g : ''}`, t.paid], [`Productive hours${R.ovh && !g ? ', maintenance' : g ? ',' + g : ''}`, +t.prod.toFixed(2)], [`Overtime hours${R.ovh && !g ? ', maintenance' : g ? ',' + g : ''}`, +t.ot.toFixed(2)]])];
   const ws1 = XLSX.utils.aoa_to_sheet(sum); ws1['!cols'] = [{ wch: 26 }, ...Array(9).fill({ wch: 13 }), { wch: 40 }]; XLSX.utils.book_append_sheet(wb, ws1, 'Summary');
   const wk = [['Section', 'Asset', 'Exam', 'Std h', 'Count', 'Man-hours'], ...R.sections.flatMap((s) => s.work.filter((w) => w.count).map((w) => [s.section.name, w.exam.asset, w.exam.exam, Number(w.exam.hours), w.count, +w.hours.toFixed(2)]))];
   const ws2 = XLSX.utils.aoa_to_sheet(wk); ws2['!cols'] = [{ wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 8 }, { wch: 8 }, { wch: 11 }]; XLSX.utils.book_append_sheet(wb, ws2, 'Workload');
@@ -1313,7 +1351,7 @@ async function runImport(data, opt) {
   if (data.Sections) {
     let n = 0;
     for (const r of data.Sections.filter((r) => str(r.Section))) {
-      const row = { workshop_id: W, name: str(r.Section), sick_pct: (Number(r['Sick Allowance %']) || 0) / 100, sort: Number(r.Order) || 0 };
+      const row = { workshop_id: W, name: str(r.Section), ...(str(r.Group) ? { grp: str(r.Group) === 'Overhauling' ? 'Overhauling' : 'Maintenance' } : {}), sick_pct: (Number(r['Sick Allowance %']) || 0) / 100, sort: Number(r.Order) || 0 };
       const ex = d.sections.find((s) => s.name === row.name);
       if (ex) await q(sb.from('sections').update(row).eq('id', ex.id)); else await q(sb.from('sections').insert(row)); n++;
     }

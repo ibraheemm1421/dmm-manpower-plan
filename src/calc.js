@@ -140,9 +140,10 @@ const Calc = (() => {
       const a = actuals[x.id] === undefined || actuals[x.id] === null ? null : Number(actuals[x.id]);
       mk(x.section_id).work.push({ exam: x, count: c.n, auto: c.auto, hours: c.n * Number(x.hours), actual: a, deferred: a === null ? 0 : Math.max(0, c.n - a) });
     });
-    const T = { prod: 0, ot: 0, paid: 0, staffDays: 0, headcount: 0, fte: 0, gross: 0, available: 0, required: 0, exams: 0, balance: 0, manpower: 0, peopleNeeded: 0, peopleHave: 0,
-      actual: 0, reported: 0, plannedReported: 0, deferred: 0, cmExams: 0, cmActual: 0, cmHours: 0, alTechs: 0, alDays: 0 };
+    const blank = () => ({ prod: 0, ot: 0, paid: 0, staffDays: 0, headcount: 0, fte: 0, gross: 0, available: 0, required: 0, exams: 0, balance: 0, manpower: 0, peopleNeeded: 0, peopleHave: 0,
+      actual: 0, reported: 0, plannedReported: 0, deferred: 0, cmExams: 0, cmActual: 0, cmHours: 0, alTechs: 0, alDays: 0 });
     const sections = Object.values(secs).map((s) => {
+      s.grp = s.section.grp === 'Overhauling' ? 'Overhauling' : 'Maintenance';
       s.gross = s.prod + s.ot;
       s.sick = Number(s.section.sick_pct || 0);
       s.available = s.gross * (1 - s.sick);
@@ -163,17 +164,27 @@ const Calc = (() => {
       const cm = s.work.filter((w) => w.exam.category === 'Corrective');
       s.cmExams = cm.reduce((a, w) => a + w.count, 0); s.cmActual = cm.reduce((a, w) => a + (w.actual || 0), 0); s.cmHours = cm.reduce((a, w) => a + w.hours, 0);
       s.cmShare = s.available ? s.cmHours / s.available : 0;
-      ['actual', 'reported', 'plannedReported', 'deferred', 'cmExams', 'cmActual', 'cmHours', 'alTechs', 'alDays'].forEach((k) => (T[k] += s[k]));
-      ['prod', 'ot', 'paid', 'staffDays', 'headcount', 'fte', 'gross', 'available', 'required', 'exams', 'balance', 'manpower', 'peopleNeeded', 'peopleHave'].forEach((k) => (T[k] += s[k]));
       return s;
-    }).filter((s) => s.active).sort((a, b) => (a.section.sort ?? 99) - (b.section.sort ?? 99));
-    T.efficiency = T.available ? T.required / T.available : 0;
-    T.cmShare = T.available ? T.cmHours / T.available : 0;
-    T.completion = T.plannedReported ? T.actual / T.plannedReported : null;
-    T.deficitHours = Math.max(0, -T.balance);
-    T.otNeeded = sections.reduce((a, s) => a + s.otNeeded, 0);
-    T.extraPeople = sections.reduce((a, s) => a + Math.max(0, -s.manpower), 0);
-    return { days, rows, sections, tot: T, type, alt };
+    }).filter((s) => s.active).sort((a, b) => (a.grp === b.grp ? 0 : a.grp === 'Maintenance' ? -1 : 1) || (a.section.sort ?? 99) - (b.section.sort ?? 99));
+    // Maintenance and Overhauling are totalled apart: overhaul hours never cover a maintenance deficit
+    function agg(list) {
+      const T = blank();
+      list.forEach((s) => ['prod', 'ot', 'paid', 'staffDays', 'headcount', 'fte', 'gross', 'available', 'required', 'exams', 'balance', 'manpower', 'peopleNeeded', 'peopleHave',
+        'actual', 'reported', 'plannedReported', 'deferred', 'cmExams', 'cmActual', 'cmHours', 'alTechs', 'alDays'].forEach((k) => (T[k] += s[k])));
+      T.efficiency = T.available ? T.required / T.available : 0;
+      T.cmShare = T.available ? T.cmHours / T.available : 0;
+      T.completion = T.plannedReported ? T.actual / T.plannedReported : null;
+      T.deficitHours = Math.max(0, -T.balance);
+      T.otNeeded = list.reduce((a, s) => a + s.otNeeded, 0);
+      T.extraPeople = list.reduce((a, s) => a + Math.max(0, -s.manpower), 0);
+      T.noWork = !list.some((s) => s.work.length);
+      return T;
+    }
+    const T = agg(sections.filter((s) => s.grp === 'Maintenance'));
+    const ovSecs = sections.filter((s) => s.grp === 'Overhauling');
+    const ovh = ovSecs.length ? agg(ovSecs) : null;
+    if (ovh) ovh.noWork = !ovh.required;
+    return { days, rows, sections, tot: T, ovh, type, alt };
   }
 
   return { planOf, compute, indexData, periodDays, periodStart, shiftPeriod, weekStart, monthStart, addDays, diffDays, dow, iso, countedPct, sectionOf, workdays, examCount };
