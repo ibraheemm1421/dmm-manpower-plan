@@ -229,7 +229,7 @@ function bindShell() {
 }
 function showGuide() {
   modal({ title: 'How to use DMM Manpower planning', wide: true,
-    body: `<video class="guide-video" src="guide.mp4" controls autoplay playsinline preload="metadata"></video>`,
+    body: `<video class="guide-video" src="guide.mp4?v=4" controls autoplay playsinline preload="metadata"></video>`,
     buttons: [{ label: 'Close' }] });
 }
 function route() {
