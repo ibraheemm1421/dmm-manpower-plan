@@ -410,9 +410,7 @@ function viewDashboard(el) {
       <div class="legend"><span><i class="sw-planned"></i>Planned</span><span><i class="sw-actual"></i>Done</span></div>
       <div class="multiples">${scope.map((w) => { const s = series(trendOf(w)); return `<figure class="chart"><figcaption>${esc(w.short_name)}</figcaption>${trendSVG(periods.map((st) => plabel(S.type, st)), s.p, s.a, { w: 340, h: 190, title: `Planned and done exams, ${w.name}` })}${trendTable(periods.map((st) => plabel(S.type, st)), s.p, s.a)}</figure>`; }).join('')}</div></section>`;
     ledger = `<section class="panel"><div class="phead"><div class="ttl"><h2>Workshop ledger, ${periodLabel()}</h2><p>Open a workshop to see its sections and what it takes to close the work</p></div></div>${LEGEND}
-      ${ledgerTable('Workshop', results.map(({ w, r }) => ({ name: `<button class="linkbtn" data-dash="${w.id}">${esc(w.name)}${r.ovh ? ', maintenance' : ''}</button>`, t: r.tot })), results.length > 1 ? T : null,
-        results.filter(({ r }) => r.ovh).map(({ w, r }) => ({ name: `<button class="linkbtn" data-dash="${w.id}">${esc(w.name)}, overhauling</button>`, t: r.ovh })))}</section>`;
-    extra = ovhPanel(results.filter(({ r }) => r.ovh).map(({ w, r }) => ({ w, R: r })));
+      ${ledgerTable('Workshop', results.map(({ w, r }) => ({ name: `<button class="linkbtn" data-dash="${w.id}">${esc(w.name)}${r.ovh ? ', maintenance' : ''}</button>`, t: r.tot })), results.length > 1 ? T : null)}</section>`;
   } else {
     const w = scope[0], d = wsData(w.id), R = results[0].r, tots = trendOf(w), s = series(tots);
     chart = `<section class="panel print-skip"><div class="phead"><div class="ttl"><h2>Planned and done exams, last ${nPer} ${unit}</h2><p>Hover a period for its figures</p></div></div>
@@ -425,7 +423,9 @@ function viewDashboard(el) {
   }
   const emptyNote = empty ? `<div class="note warn mb-sm">No planned exams and no roster hours for ${periodLabel()}. ${canEdit() ? 'Enter the planned exams in Workload, or move to another period.' : 'Move to another period with the arrows.'}</div>` : '';
   const hasOvh = results.some(({ r }) => r.ovh);
-  const figHead = hasOvh ? `<h2 class="grp-h">Maintenance${all ? '' : ', Light and Heavy'}</h2><p class="hint grp-p">Overhauling sections are shown on their own further down and are not in these figures.</p>` : '';
+  const figHead = !hasOvh ? '' : all
+    ? `<h2 class="grp-h">Maintenance</h2><p class="hint grp-p">Loco overhauling is not in these figures. Open the Loco tab to see it.</p>`
+    : `<h2 class="grp-h">Maintenance, Light and Heavy</h2><p class="hint grp-p">Overhauling sections are shown on their own further down and are not in these figures.</p>`;
   el.innerHTML = printHead + head2 + tabs + emptyNote + figHead + figuresHTML(T) + chart + ledger + extra;
   $('#pdfBtn', el).onclick = () => {
     const t = document.title;
