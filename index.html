@@ -1046,7 +1046,7 @@ function ledgerMax(rows) {
 function ledgerRow(nameHTML, t, mx, cls = '') {
   const rep = t.reported;
   return `<tr class="${cls}"><td class="lname">${nameHTML}</td>
-    <td>${t.exams ? `<div class="vizcell">${svgBullet(t.exams, rep ? t.actual : null, mx.exams)}<span class="v">${rep ? fmt0(t.actual) : '–'} of ${fmt0(t.exams)}</span></div>` : `<span class="hint">${cls === 'ovh' ? 'No tasks planned' : 'No exams planned'}</span>`}</td>
+    <td>${t.exams ? `<div class="vizcell">${svgBullet(t.exams, rep ? t.actual : null, mx.exams)}<span class="v">${fmt0(t.actual)} of ${fmt0(t.exams)}</span></div>` : `<span class="hint">${cls === 'ovh' ? 'No tasks planned' : 'No exams planned'}</span>`}</td>
     <td class="num">${rep ? fmt0(t.deferred) : '–'}</td>
     <td><div class="vizcell">${svgMeter(t.alTechs, mx.al)}<span class="v">${fmt0(t.alTechs)}</span></div><span class="sub-line">${fmt0(t.alDays)} leave days</span></td>
     <td><div class="vizcell">${svgMeter(t.cmShare, 1)}<span class="v">${pct(t.cmShare)}</span></div><span class="sub-line">${fmt0(t.cmHours)} h in ${fmt0(t.cmExams)} exams</span></td>
@@ -1062,9 +1062,10 @@ function ledgerTable(first, rows, total, after = []) {
     ${after.length ? `<tr class="gsep"><td colspan="8">Overhauling, totalled apart from maintenance</td></tr>${after.map((r) => ledgerRow(r.name, r.t, ledgerMax([r.t]), 'ovh')).join('')}` : ''}</tbody></table></div>`;
 }
 function figuresHTML(T) {
-  const done = T.reported ? `${fmt0(T.actual)}<span class="unit">of ${fmt0(T.plannedReported)}</span>` : '–';
+  // done is always measured against every planned exam in the period, reported or not
+  const done = T.exams ? `${fmt0(T.actual)}<span class="unit">of ${fmt0(T.exams)}</span>` : '–';
   return `<dl class="figures">
-    <div class="figure"><dt>Exams done</dt><dd>${done}</dd><div class="q">${T.reported && T.plannedReported ? `${pct(T.actual / T.plannedReported)} of reported plan, ${fmt0(T.exams)} planned in all` : `${fmt0(T.exams)} planned, not reported yet`}</div></div>
+    <div class="figure"><dt>Exams done</dt><dd>${done}</dd><div class="q">${T.exams ? `${pct(T.actual / T.exams)} of all planned exams${T.reported ? '' : ', none reported yet'}` : 'No exams planned'}</div></div>
     <div class="figure"><dt>Deferred exams</dt><dd>${T.reported ? fmt0(T.deferred) : '–'}</dd><div class="q">Planned but not done</div></div>
     <div class="figure"><dt>Technicians on annual leave</dt><dd>${fmt0(T.alTechs)}</dd><div class="q">${fmt0(T.alDays)} leave days in the period</div></div>
     <div class="figure"><dt>Corrective (CM) load</dt><dd>${pct(T.cmShare)}<span class="unit">of M/Hrs</span></dd><div class="q">${fmt0(T.cmHours)} of ${fmt0(T.available)} available hours</div></div>
@@ -1111,9 +1112,7 @@ function viewDashboard(el) {
   }
   const emptyNote = empty ? `<div class="note warn mb-sm">No planned exams and no roster hours for ${periodLabel()}. ${canEdit() ? 'Enter the planned exams in Workload, or move to another period.' : 'Move to another period with the arrows.'}</div>` : '';
   const hasOvh = results.some(({ r }) => r.ovh);
-  const figHead = !hasOvh ? '' : all
-    ? `<h2 class="grp-h">Maintenance</h2><p class="hint grp-p">Loco overhauling is not in these figures. Open the Loco tab to see it.</p>`
-    : `<h2 class="grp-h">Maintenance, Light and Heavy</h2><p class="hint grp-p">Overhauling sections are shown on their own further down and are not in these figures.</p>`;
+  const figHead = !hasOvh || all ? '' : `<h2 class="grp-h">Maintenance, Light and Heavy</h2><p class="hint grp-p">Overhauling sections are shown on their own further down and are not in these figures.</p>`;
   el.innerHTML = printHead + head2 + tabs + emptyNote + figHead + figuresHTML(T) + chart + ledger + extra;
   $('#pdfBtn', el).onclick = () => {
     const t = document.title;
