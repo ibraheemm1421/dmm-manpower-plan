@@ -138,10 +138,11 @@ const Calc = (() => {
     d.exam_types.filter((x) => x.active).forEach((x) => {
       const c = examCount(x, type, days, counts);
       const a = actuals[x.id] === undefined || actuals[x.id] === null ? null : Number(actuals[x.id]);
-      mk(x.section_id).work.push({ exam: x, count: c.n, auto: c.auto, hours: c.n * Number(x.hours), actual: a, deferred: a === null ? 0 : Math.max(0, c.n - a) });
+      mk(x.section_id).work.push({ exam: x, count: c.n, auto: c.auto, hours: c.n * Number(x.hours), actual: a, deferred: a === null ? 0 : Math.max(0, c.n - a),
+        used: (a || 0) * Number(x.hours), left: Math.max(0, c.n - (a || 0)) * Number(x.hours) });
     });
     const blank = () => ({ prod: 0, ot: 0, paid: 0, staffDays: 0, headcount: 0, fte: 0, gross: 0, available: 0, required: 0, exams: 0, balance: 0, manpower: 0, peopleNeeded: 0, peopleHave: 0,
-      actual: 0, reported: 0, plannedReported: 0, deferred: 0, cmExams: 0, cmActual: 0, cmHours: 0, alTechs: 0, alDays: 0 });
+      actual: 0, reported: 0, plannedReported: 0, deferred: 0, cmExams: 0, cmActual: 0, cmHours: 0, alTechs: 0, alDays: 0, used: 0, left: 0 });
     const sections = Object.values(secs).map((s) => {
       s.grp = s.section.grp === 'Overhauling' ? 'Overhauling' : 'Maintenance';
       s.gross = s.prod + s.ot;
@@ -164,13 +165,17 @@ const Calc = (() => {
       const cm = s.work.filter((w) => w.exam.category === 'Corrective');
       s.cmExams = cm.reduce((a, w) => a + w.count, 0); s.cmActual = cm.reduce((a, w) => a + (w.actual || 0), 0); s.cmHours = cm.reduce((a, w) => a + w.hours, 0);
       s.cmShare = s.available ? s.cmHours / s.available : 0;
+      // hours used = exams done × standard hours; left = exams not done yet × standard hours
+      s.used = s.work.reduce((a, w) => a + w.used, 0); s.left = s.work.reduce((a, w) => a + w.left, 0);
+      s.restBalance = s.available - s.used - s.left;
       return s;
     }).filter((s) => s.active).sort((a, b) => (a.grp === b.grp ? 0 : a.grp === 'Maintenance' ? -1 : 1) || (a.section.sort ?? 99) - (b.section.sort ?? 99));
     // Maintenance and Overhauling are totalled apart: overhaul hours never cover a maintenance deficit
     function agg(list) {
       const T = blank();
       list.forEach((s) => ['prod', 'ot', 'paid', 'staffDays', 'headcount', 'fte', 'gross', 'available', 'required', 'exams', 'balance', 'manpower', 'peopleNeeded', 'peopleHave',
-        'actual', 'reported', 'plannedReported', 'deferred', 'cmExams', 'cmActual', 'cmHours', 'alTechs', 'alDays'].forEach((k) => (T[k] += s[k])));
+        'actual', 'reported', 'plannedReported', 'deferred', 'cmExams', 'cmActual', 'cmHours', 'alTechs', 'alDays', 'used', 'left'].forEach((k) => (T[k] += s[k])));
+      T.restBalance = T.available - T.used - T.left;
       T.efficiency = T.available ? T.required / T.available : 0;
       T.cmShare = T.available ? T.cmHours / T.available : 0;
       T.completion = T.plannedReported ? T.actual / T.plannedReported : null;

@@ -348,9 +348,9 @@ function trendSVG(labels, planned, done, { w = 640, h = 220, title = '' } = {}) 
 const LEGEND = `<div class="legend"><span><i class="sw-planned"></i>Planned</span><span><i class="sw-actual"></i>Done</span><span><i class="sw-good"></i>Man-hours spare</span><span><i class="sw-bad"></i>Man-hours short</span></div>`;
 function plabel(type, st) { return type === 'week' ? dlabel(st).replace(/ \d{4}$/, '') : MONTHS[+st.slice(5, 7) - 1] + ' ' + st.slice(2, 4); }
 function sumTot(list) {
-  const k = ['exams', 'required', 'available', 'balance', 'actual', 'reported', 'plannedReported', 'deferred', 'alTechs', 'alDays', 'cmExams', 'cmHours', 'extraPeople', 'otNeeded', 'headcount', 'manpower'];
+  const k = ['exams', 'required', 'available', 'balance', 'actual', 'reported', 'plannedReported', 'deferred', 'alTechs', 'alDays', 'cmExams', 'cmHours', 'extraPeople', 'otNeeded', 'headcount', 'manpower', 'used', 'left'];
   const T = {}; k.forEach((x) => (T[x] = list.reduce((a, t) => a + (t[x] || 0), 0)));
-  T.cmShare = T.available ? T.cmHours / T.available : 0; return T;
+  T.cmShare = T.available ? T.cmHours / T.available : 0; T.restBalance = T.available - T.used - T.left; return T;
 }
 function ledgerMax(rows) {
   return { exams: Math.max(1, ...rows.map((t) => t.exams)), al: Math.max(1, ...rows.map((t) => t.alTechs)), bal: Math.max(1, ...rows.map((t) => Math.abs(t.balance))) };
@@ -359,6 +359,7 @@ function ledgerRow(nameHTML, t, mx, cls = '') {
   const rep = t.reported;
   return `<tr class="${cls}"><td class="lname">${nameHTML}</td>
     <td>${t.exams ? `<div class="vizcell">${svgBullet(t.exams, rep ? t.actual : null, mx.exams)}<span class="v">${fmt0(t.actual)} of ${fmt0(t.exams)}</span></div>` : `<span class="hint">${cls === 'ovh' ? 'No tasks planned' : 'No exams planned'}</span>`}</td>
+    <td>${t.exams && t.available ? `<span class="v">${fmt0(t.used)} of ${fmt0(t.available)}</span><span class="sub-line">${pct(t.used / t.available)} of available</span>` : '–'}</td>
     <td class="num">${rep ? fmt0(t.deferred) : '–'}</td>
     <td><div class="vizcell">${svgMeter(t.alTechs, mx.al)}<span class="v">${fmt0(t.alTechs)}</span></div><span class="sub-line">${fmt0(t.alDays)} leave days</span></td>
     <td><div class="vizcell">${svgMeter(t.cmShare, 1)}<span class="v">${pct(t.cmShare)}</span></div><span class="sub-line">${fmt0(t.cmHours)} h in ${fmt0(t.cmExams)} exams</span></td>
@@ -368,10 +369,25 @@ function ledgerRow(nameHTML, t, mx, cls = '') {
 }
 function ledgerTable(first, rows, total, after = []) {
   const mx = ledgerMax(rows.map((r) => r.t));
-  return `<div class="tbl-wrap"><table class="ledger"><thead><tr><th>${first}</th><th>Exams done of planned</th><th class="num">Deferred</th><th>On annual leave</th><th>CM share of M/Hrs</th><th>M/Hrs balance</th><th class="num">M/Pwr</th><th class="num">OT h to close</th></tr></thead><tbody>
+  return `<div class="tbl-wrap"><table class="ledger"><thead><tr><th>${first}</th><th>Exams done of planned</th><th>Hours used</th><th class="num">Deferred</th><th>On annual leave</th><th>CM share of M/Hrs</th><th>M/Hrs balance</th><th class="num">M/Pwr</th><th class="num">OT h to close</th></tr></thead><tbody>
     ${rows.map((r) => ledgerRow(r.name, r.t, mx, r.cls)).join('')}
     ${total ? ledgerRow(after.length ? 'Maintenance total' : 'Total', total, ledgerMax([total]), 'total') : ''}
-    ${after.length ? `<tr class="gsep"><td colspan="8">Overhauling, totalled apart from maintenance</td></tr>${after.map((r) => ledgerRow(r.name, r.t, ledgerMax([r.t]), 'ovh')).join('')}` : ''}</tbody></table></div>`;
+    ${after.length ? `<tr class="gsep"><td colspan="9">Overhauling, totalled apart from maintenance</td></tr>${after.map((r) => ledgerRow(r.name, r.t, ledgerMax([r.t]), 'ovh')).join('')}` : ''}</tbody></table></div>`;
+}
+// hours used = exams done × standard hours, against the whole period's available hours
+function hoursCard(T) {
+  if (!T.exams || !T.available) return '';
+  const used = T.used, avail = T.available, left = Math.max(0, avail - used), over = used > avail;
+  const wU = Math.min(100, (used / avail) * 100), rb = T.restBalance;
+  const verdict = rb < 0 ? `<span class="neg">${fmt0(-rb)} h short</span>` : `<span class="pos">Enough, ${fmt0(rb)} h spare</span>`;
+  return `<section class="hours-card" aria-label="Hours used">
+    <div class="hc-top"><div><div class="hc-l">Hours used</div><div class="hc-n">${fmt0(used)}<span class="unit">of ${fmt0(avail)} available</span></div></div>
+      <div class="hc-pct">${pct(used / avail)}</div></div>
+    <div class="hc-bar" role="img" aria-label="${fmt0(used)} of ${fmt0(avail)} available hours used"><i class="u" style="width:${wU}%"></i>${over ? '' : `<i class="r" style="width:${100 - wU}%"></i>`}</div>
+    <div class="hc-key"><span><i class="sw u"></i>Used: ${fmt0(T.actual)} exams done</span><span><i class="sw r"></i>${over ? `Over by ${fmt0(used - avail)} h` : `Left: ${fmt0(left)} h`}</span></div>
+    <dl class="hc-foot"><div><dt>Work left</dt><dd>${fmt0(T.left)} h<span class="hc-s">${fmt0(Math.max(0, T.exams - T.actual))} exams not done</span></dd></div>
+      <div><dt>Rest of ${S.type === 'week' ? 'week' : 'month'}</dt><dd>${verdict}</dd></div></dl>
+  </section>`;
 }
 function figuresHTML(T) {
   // done is always measured against every planned exam in the period, reported or not
@@ -425,7 +441,7 @@ function viewDashboard(el) {
   const emptyNote = empty ? `<div class="note warn mb-sm">No planned exams and no roster hours for ${periodLabel()}. ${canEdit() ? 'Enter the planned exams in Workload, or move to another period.' : 'Move to another period with the arrows.'}</div>` : '';
   const hasOvh = results.some(({ r }) => r.ovh);
   const figHead = !hasOvh || all ? '' : `<h2 class="grp-h">Maintenance, Light and Heavy</h2><p class="hint grp-p">Overhauling sections are shown on their own further down and are not in these figures.</p>`;
-  el.innerHTML = printHead + head2 + tabs + emptyNote + figHead + figuresHTML(T) + chart + ledger + extra;
+  el.innerHTML = printHead + head2 + tabs + emptyNote + figHead + figuresHTML(T) + hoursCard(T) + chart + ledger + extra;
   $('#pdfBtn', el).onclick = () => {
     const t = document.title;
     document.title = `DMM dashboard ${all ? 'all workshops' : (scope[0] || {}).short_name || ''} ${periodLabel()}`.trim();
@@ -472,29 +488,30 @@ function viewWorkload(el) {
   const orphan = d.exam_types.filter((x) => x.active && !x.section_id);
   if (orphan.length) secs.push({ s: { id: null, name: 'No section' }, ex: orphan });
   el.innerHTML = head('Workload', `Planned and actual exams for ${periodLabel()}. Man-hours = planned × standard hours. Leave Actual empty until the exams are counted.`) + `
-  <div class="panel"><div class="tbl-wrap"><table id="wl"><thead><tr><th>Exam</th><th class="num">Std man-h</th><th class="num">Planned</th><th class="num">Actual (done)</th><th class="num">Deferred</th><th class="num">Planned man-h</th></tr></thead><tbody>
-  ${secs.map((g) => `<tr class="group"><td colspan="6">${esc(g.s.name)}</td></tr>` + g.ex.map((x) => {
+  <div class="panel"><div class="tbl-wrap"><table id="wl"><thead><tr><th>Exam</th><th class="num">Std man-h</th><th class="num">Planned</th><th class="num">Actual (done)</th><th class="num">Deferred</th><th class="num">Planned man-h</th><th class="num">Used man-h</th></tr></thead><tbody>
+  ${secs.map((g) => `<tr class="group"><td colspan="7">${esc(g.s.name)}</td></tr>` + g.ex.map((x) => {
     const c = Calc.examCount(x, S.type, days, planned);
     return `<tr data-id="${x.id}" data-h="${x.hours}" data-auto="${c.auto ? c.n : ''}"><td>${esc(x.asset)} <b>${esc(x.exam)}</b>${x.category === 'Corrective' ? ' <span class="tag warn">CM</span>' : x.category === 'Job' ? ' <span class="tag muted">Job</span>' : ''}${x.default_weekly ? `<span class="sub-line">Default ${fmt(x.default_weekly)} a week when Planned is empty</span>` : ''}</td>
       <td class="num">${fmt2(x.hours)}</td>
       <td class="num"><input type="number" class="w_p" min="0" step="1" value="${planned[x.id] ?? ''}" placeholder="${c.auto ? c.n : ''}" aria-label="Planned ${esc(x.asset + ' ' + x.exam)}" ${dis}></td>
       <td class="num"><input type="number" class="w_a" min="0" step="1" value="${actual[x.id] ?? ''}" aria-label="Actual ${esc(x.asset + ' ' + x.exam)}" ${dis}></td>
-      <td class="num w_d"></td><td class="num mh"></td></tr>`;
+      <td class="num w_d"></td><td class="num mh"></td><td class="num uh"></td></tr>`;
   }).join('')).join('')}
-  <tr class="total"><td colspan="2">Total</td><td class="num" id="wl_p"></td><td class="num" id="wl_a"></td><td class="num" id="wl_d"></td><td class="num" id="wl_h"></td></tr></tbody></table></div>
+  <tr class="total"><td colspan="2">Total</td><td class="num" id="wl_p"></td><td class="num" id="wl_a"></td><td class="num" id="wl_d"></td><td class="num" id="wl_h"></td><td class="num" id="wl_u"></td></tr></tbody></table></div>
   <div class="row mt-sm">${ed ? `<button class="btn primary" id="wl_save">Save</button><button class="btn" id="wl_copy">Copy planned from previous ${S.type}</button><button class="btn ghost" id="wl_clear">Clear</button>` : '<span class="hint">View only.</span>'}
   <span class="hint">Weekly and monthly figures are kept apart. Standard hours are changed in Time Study or Settings.</span></div></div>
   <div class="panel"><div class="phead"><div class="ttl"><h2>What it takes to close this workload</h2><p>From the saved figures</p></div></div>${closeTable(R, d)}</div>`;
   const tbody = $('#wl tbody', el);
   const calc = () => {
-    let n = 0, a = 0, df = 0, h = 0, anyA = false;
+    let n = 0, a = 0, df = 0, h = 0, u = 0, anyA = false;
     $$('tr[data-id]', tbody).forEach((tr) => {
       const pi = $('.w_p', tr), ai = $('.w_a', tr);
       const p = pi.value === '' ? (+tr.dataset.auto || 0) : +pi.value || 0, mh = p * +tr.dataset.h;
       n += p; h += mh; $('.mh', tr).textContent = p ? fmt(mh) : '';
-      if (ai.value !== '') { anyA = true; const av = +ai.value || 0; a += av; const dd = Math.max(0, p - av); df += dd; $('.w_d', tr).innerHTML = dd ? `<span class="tag warn">${fmt0(dd)}</span>` : '0'; } else $('.w_d', tr).textContent = '';
+      $('.uh', tr).textContent = ai.value !== '' ? fmt((+ai.value || 0) * +tr.dataset.h) : '';
+      if (ai.value !== '') { anyA = true; const av = +ai.value || 0; a += av; u += av * +tr.dataset.h; const dd = Math.max(0, p - av); df += dd; $('.w_d', tr).innerHTML = dd ? `<span class="tag warn">${fmt0(dd)}</span>` : '0'; } else $('.w_d', tr).textContent = '';
     });
-    $('#wl_p', el).textContent = fmt0(n); $('#wl_a', el).textContent = anyA ? fmt0(a) : '–'; $('#wl_d', el).textContent = anyA ? fmt0(df) : '–'; $('#wl_h', el).textContent = fmt(h);
+    $('#wl_p', el).textContent = fmt0(n); $('#wl_a', el).textContent = anyA ? fmt0(a) : '–'; $('#wl_d', el).textContent = anyA ? fmt0(df) : '–'; $('#wl_h', el).textContent = fmt(h); $('#wl_u', el).textContent = anyA ? fmt(u) : '–';
   };
   $$('input', tbody).forEach((i) => (i.oninput = calc)); calc();
   if (!ed) return;

@@ -398,3 +398,22 @@ body.printing .chart-data { display: none; }
 table.ledger tr.gsep td { background: var(--color-paper-3); color: var(--color-muted); font-size: var(--text-sm); font-weight: 600; padding-block: var(--space-2xs); }
 table.roster tr.gtotal td { background: var(--color-brand); color: var(--color-brand-ink); font-weight: 700; }
 table.roster tr.gtotal .sub-line { color: inherit; opacity: .85; }
+/* Hours used card */
+.hours-card { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-md) var(--space-lg); margin-block: var(--space-md); }
+.hc-top { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-sm); }
+.hc-l { font-size: var(--text-sm); color: var(--color-muted); font-weight: 600; }
+.hc-n { font-size: var(--text-2xl); font-weight: 700; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.hc-n .unit { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); margin-inline-start: var(--space-2xs); }
+.hc-pct { font-size: var(--text-lg); font-weight: 700; color: var(--color-brand); font-variant-numeric: tabular-nums; }
+.hc-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; background: var(--color-paper-3); margin: var(--space-sm) 0 var(--space-xs); }
+.hc-bar i { display: block; height: 100%; }
+.hc-bar i.u, .hc-key .sw.u { background: var(--color-accent); }
+.hc-bar i.r { background: var(--color-brand-soft); border-inline-start: 2px solid var(--color-paper-2); }
+.hc-key .sw.r { background: var(--color-brand-soft); }
+.hc-key { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
+.hc-key .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-inline-end: 6px; vertical-align: -1px; }
+.hc-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); margin: var(--space-sm) 0 0; padding-top: var(--space-sm); border-top: 1px solid var(--color-rule); }
+.hc-foot dt { font-size: var(--text-sm); color: var(--color-muted); }
+.hc-foot dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hc-foot .hc-s { display: block; font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); }
+.hc-foot .neg { color: var(--color-bad-ink); } .hc-foot .pos { color: var(--color-good-ink); }
